@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "codedeck",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-04-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "API_BASE_URL": "https://api.xingchiapi.com",
+    "API_MODEL": "gpt-6.3-astra",
+    "API_PROTOCOL": "responses"
+  }
+}

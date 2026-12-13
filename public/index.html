@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodeDeck · AI 编程工作台</title>
+  <link rel="stylesheet" href="/vendor/codemirror/codemirror.min.css" />
+  <link rel="stylesheet" href="/vendor/codemirror/theme/dracula.min.css" />
+  <link rel="stylesheet" href="/vendor/highlight/github-dark.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon"><i data-lucide="square-terminal"></i></span>
+      <span class="brand-name">CodeDeck</span>
+      <span class="brand-sub">AI 编程工作台</span>
+    </div>
+    <span class="top-divider"></span>
+    <button class="project-btn" id="projectNameBtn" title="点击重命名项目">我的项目</button>
+    <div class="top-spacer"></div>
+    <div class="status-pill" id="connStatus" title="接口状态">
+      <span class="status-dot"></span>
+      <span id="connText">检查中</span>
+    </div>
+    <button class="icon-btn" id="themeBtn" title="切换主题">
+      <span class="icon-moon"><i data-lucide="moon"></i></span>
+      <span class="icon-sun"><i data-lucide="sun"></i></span>
+    </button>
+    <button class="icon-btn" id="helpBtn" title="快捷键"><i data-lucide="help-circle"></i></button>
+    <button class="icon-btn" id="settingsBtn" title="接口设置"><i data-lucide="settings"></i></button>
+  </header>
+
+  <main class="workspace">
+    <aside class="panel sidebar">
+      <div class="panel-head">
+        <span class="panel-title">项目文件</span>
+        <div class="panel-actions">
+          <button class="icon-btn sm" id="newFileBtn" title="新建文件"><i data-lucide="file-plus"></i></button>
+          <button class="icon-btn sm" id="uploadBtn" title="导入本地文件"><i data-lucide="upload"></i></button>
+          <button class="icon-btn sm" id="exportBtn" title="导出项目 ZIP"><i data-lucide="download"></i></button>
+        </div>
+      </div>
+      <div class="file-search">
+        <i data-lucide="search"></i>
+        <input id="fileFilter" placeholder="搜索文件" autocomplete="off" />
+      </div>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="panel-foot">
+        <span id="fileCount">0 个文件</span>
+        <button class="text-btn" id="exportBtn2">导出 ZIP</button>
+      </div>
+    </aside>
+
+    <section class="panel editor-pane">
+      <div class="editor-toolbar">
+        <div class="tabs" id="tabbar"></div>
+        <div class="editor-actions">
+          <button class="icon-btn sm" id="renameFileBtn" title="重命名当前文件"><i data-lucide="pencil"></i></button>
+          <button class="icon-btn sm" id="downloadFileBtn" title="下载当前文件"><i data-lucide="file-down"></i></button>
+          <button class="icon-btn sm" id="deleteFileBtn" title="删除当前文件"><i data-lucide="trash-2"></i></button>
+          <span class="v-divider"></span>
+          <button class="tool-btn" id="previewBtn" title="打开/关闭实时预览"><i data-lucide="play"></i><span>预览</span></button>
+        </div>
+      </div>
+
+      <div class="editor-body">
+        <div class="editor-wrap">
+          <textarea id="editor" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+        <div class="preview-wrap" id="previewWrap" hidden>
+          <div class="preview-head">
+            <span>实时预览</span>
+            <div>
+              <button class="icon-btn sm" id="refreshPreviewBtn" title="刷新预览"><i data-lucide="rotate-cw"></i></button>
+              <button class="icon-btn sm" id="closePreviewBtn" title="关闭预览"><i data-lucide="x"></i></button>
+            </div>
+          </div>
+          <iframe id="previewFrame" title="项目预览" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span id="cursorPos">行 1, 列 1</span>
+        <span class="status-divider"></span>
+        <span id="langLabel">HTML</span>
+        <span class="status-divider"></span>
+        <span id="saveState" class="saved">已保存</span>
+        <span class="status-spacer"></span>
+        <span id="charCount">0 字符</span>
+      </div>
+    </section>
+
+    <section class="panel chat-pane">
+      <div class="chat-head">
+        <span class="panel-title"><i data-lucide="sparkles"></i> AI 对话</span>
+        <div class="chat-head-actions">
+          <span class="model-chip" id="modelChip">gpt-6.3-astra</span>
+          <button class="text-btn" id="clearChatBtn"><i data-lucide="eraser"></i>清空</button>
+        </div>
+      </div>
+
+      <div class="chat-log" id="chatLog">
+        <div class="chat-empty" id="chatEmpty">
+          <div class="empty-icon"><i data-lucide="message-square"></i></div>
+          <h3>从这里开始你的编程任务</h3>
+          <p>左侧编辑代码，右侧让 AI 直接修改。生成结果可一键写入当前文件。</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="把当前页面改成深色主题，并优化排版">把页面改成深色主题</button>
+            <button class="suggestion" data-prompt="给当前页面加一个搜索框，并实现过滤功能">加一个搜索框</button>
+            <button class="suggestion" data-prompt="检查当前代码的问题，修复后给出完整代码">检查并修复代码</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-box">
+          <textarea id="composerInput" rows="3" placeholder="描述你想要的改动，Enter 发送，Shift + Enter 换行"></textarea>
+          <div class="composer-actions">
+            <label class="check-chip" title="把当前文件内容一起发送给模型">
+              <input type="checkbox" id="attachFile" checked />
+              <i data-lucide="paperclip"></i>
+              <span>附带当前文件</span>
+            </label>
+            <div class="composer-right">
+              <button class="icon-btn sm" id="stopBtn" title="停止生成" hidden><i data-lucide="square"></i></button>
+              <button class="send-btn" id="sendBtn" title="发送（Enter）"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="composer-foot">
+          <span id="usageLabel"></span>
+          <span class="hint-text">Ctrl / Cmd + Enter 发送</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog" class="modal">
+    <form method="dialog" id="settingsForm">
+      <div class="modal-head">
+        <h2>接口设置</h2>
+        <button class="icon-btn sm" value="cancel" formnovalidate title="关闭"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>接口协议</span>
+          <select id="setProtocol">
+            <option value="responses">Responses API（/v1/responses，推荐）</option>
+            <option value="chat">Chat Completions（/v1/chat/completions）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Base URL</span>
+          <input id="setBaseUrl" placeholder="https://api.xingchiapi.com" />
+        </label>
+        <label class="field">
+          <span>API Key</span>
+          <input id="setApiKey" type="password" placeholder="留空则使用服务端 .env 中的 Key" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>模型</span>
+          <input id="setModel" list="modelOptions" placeholder="gpt-6.3-astra" />
+          <datalist id="modelOptions"></datalist>
+        </label>
+        <label class="field">
+          <span>系统提示词</span>
+          <textarea id="setSystem" rows="5"></textarea>
+        </label>
+        <div class="test-row">
+          <button class="btn ghost" type="button" id="testConnBtn"><i data-lucide="refresh-cw"></i>测试连接</button>
+          <span id="testResult" class="test-result"></span>
+        </div>
+        <p class="modal-hint">设置保存在本浏览器 localStorage，Key 只发送给本机服务端用于请求你的接口。</p>
+      </div>
+      <div class="modal-foot">
+        <button value="cancel" class="btn ghost" formnovalidate>取消</button>
+        <button value="save" class="btn primary">保存设置</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="helpDialog" class="modal">
+    <div class="modal-head">
+      <h2>快捷键</h2>
+      <button class="icon-btn sm" id="closeHelpBtn" title="关闭"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body">
+      <ul class="shortcut-list">
+        <li><span>发送消息</span><kbd>Enter</kbd></li>
+        <li><span>换行</span><kbd>Shift + Enter</kbd></li>
+        <li><span>保存当前文件</span><kbd>Ctrl / Cmd + S</kbd></li>
+        <li><span>切换文件</span><kbd>点击标签页</kbd></li>
+        <li><span>代码写入当前文件</span><kbd>代码块右上角按钮</kbd></li>
+      </ul>
+    </div>
+  </dialog>
+
+  <input type="file" id="uploadInput" multiple hidden />
+  <div id="toast" class="toast"></div>
+
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/vendor/marked.min.js"></script>
+  <script src="/vendor/purify.min.js"></script>
+  <script src="/vendor/jszip.min.js"></script>
+  <script src="/vendor/highlight/highlight.min.js"></script>
+  <script src="/vendor/codemirror/codemirror.min.js"></script>
+  <script src="/vendor/codemirror/mode/xml.min.js"></script>
+  <script src="/vendor/codemirror/mode/javascript.min.js"></script>
+  <script src="/vendor/codemirror/mode/css.min.js"></script>
+  <script src="/vendor/codemirror/mode/htmlmixed.min.js"></script>
+  <script src="/vendor/codemirror/mode/markdown.min.js"></script>
+  <script src="/vendor/codemirror/mode/python.min.js"></script>
+  <script src="/vendor/codemirror/mode/shell.min.js"></script>
+  <script src="/vendor/codemirror/addon/edit/closebrackets.min.js"></script>
+  <script src="/vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

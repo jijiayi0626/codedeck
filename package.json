@@ -1,0 +1,17 @@
+{
+  "name": "codedeck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI 编程工作台：CodeMirror 编辑器、实时预览、Responses API 代理",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}
