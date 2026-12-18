@@ -873,6 +873,185 @@ kbd {
 ::-webkit-scrollbar-thumb:hover { background: var(--muted-2); background-clip: content-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
+/* ---------- SSH 终端 ---------- */
+.terminal-wrap {
+  flex: 0 0 250px;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  background: #0b0e14;
+}
+
+html[data-theme="light"] .terminal-wrap { background: #ffffff; }
+
+.terminal-head {
+  flex: 0 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 12px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.terminal-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.terminal-title svg { width: 13px; height: 13px; }
+
+.terminal-actions { display: flex; gap: 2px; }
+
+.ssh-status {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.ssh-status.ok { color: var(--green); background: rgba(62, 207, 142, 0.12); }
+.ssh-status.warn { color: var(--yellow); background: rgba(245, 185, 66, 0.12); }
+.ssh-status.error { color: var(--red); background: rgba(255, 107, 107, 0.12); }
+
+.terminal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 2px 4px 8px;
+  overflow: hidden;
+}
+
+.terminal-body .xterm { height: 100%; }
+.terminal-body .xterm-viewport { overflow-y: auto !important; }
+
+/* ---------- 语言选择 ---------- */
+.lang-select {
+  max-width: 150px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 11.5px;
+  outline: none;
+  cursor: pointer;
+}
+
+.lang-select:hover { background: var(--panel-2); color: var(--text); }
+.lang-select option { background: var(--panel); color: var(--text); }
+
+/* ---------- 命令面板 ---------- */
+.palette {
+  width: min(600px, calc(100vw - 40px));
+  overflow: hidden;
+}
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.palette-search svg { width: 15px; height: 15px; color: var(--muted-2); }
+
+.palette-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.palette-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.palette-item.active { background: var(--accent-soft); color: var(--text); }
+.palette-item svg { width: 14px; height: 14px; flex: 0 0 14px; }
+
+.palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-hint { color: var(--muted-2); font-size: 11px; }
+
+.palette-empty {
+  padding: 22px;
+  text-align: center;
+  color: var(--muted-2);
+  font-size: 12.5px;
+}
+
+/* ---------- 拖拽导入 ---------- */
+body.dragging::after {
+  content: "松开导入文件到项目（支持文件夹）";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(11, 14, 20, 0.72);
+  border: 2px dashed var(--accent);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  pointer-events: none;
+}
+
+html[data-theme="light"] body.dragging::after { background: rgba(238, 241, 246, 0.82); }
+
+/* ---------- 多文件写入 / 表单行 ---------- */
+.msg-btn.accent { color: var(--accent); }
+.msg-btn.accent:hover { background: var(--accent-soft); color: var(--accent); }
+
+.code-head-right { display: flex; align-items: center; gap: 8px; }
+
+.code-file {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #9fb0ff;
+  font-size: 10.5px;
+}
+
+.composer-chips { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+.field-row .field.narrow { flex: 0 0 90px; }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 1180px) {
   .workspace { grid-template-columns: 210px minmax(0, 1fr) 370px; }

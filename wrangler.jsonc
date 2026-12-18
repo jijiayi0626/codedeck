@@ -7,6 +7,12 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
+  "routes": [
+    {
+      "pattern": "codedeck.xiaoyiy626.dpdns.org",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "API_BASE_URL": "https://api.xingchiapi.com",
     "API_MODEL": "gpt-6.3-astra",

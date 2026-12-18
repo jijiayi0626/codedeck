@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/vendor/codemirror/codemirror.min.css" />
   <link rel="stylesheet" href="/vendor/codemirror/theme/dracula.min.css" />
   <link rel="stylesheet" href="/vendor/highlight/github-dark.min.css" />
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -23,6 +24,7 @@
       <span class="status-dot"></span>
       <span id="connText">检查中</span>
     </div>
+    <button class="icon-btn" id="paletteBtn" title="命令面板（Ctrl / Cmd + K）"><i data-lucide="command"></i></button>
     <button class="icon-btn" id="themeBtn" title="切换主题">
       <span class="icon-moon"><i data-lucide="moon"></i></span>
       <span class="icon-sun"><i data-lucide="sun"></i></span>
@@ -60,6 +62,7 @@
           <button class="icon-btn sm" id="downloadFileBtn" title="下载当前文件"><i data-lucide="file-down"></i></button>
           <button class="icon-btn sm" id="deleteFileBtn" title="删除当前文件"><i data-lucide="trash-2"></i></button>
           <span class="v-divider"></span>
+          <button class="tool-btn" id="terminalBtn" title="SSH 终端（Ctrl / Cmd + `）"><i data-lucide="square-terminal"></i><span>终端</span></button>
           <button class="tool-btn" id="previewBtn" title="打开/关闭实时预览"><i data-lucide="play"></i><span>预览</span></button>
         </div>
       </div>
@@ -80,10 +83,26 @@
         </div>
       </div>
 
+      <div class="terminal-wrap" id="terminalWrap" hidden>
+        <div class="terminal-head">
+          <span class="terminal-title">
+            <i data-lucide="terminal"></i>
+            <span>SSH 终端</span>
+            <span class="ssh-status" id="sshStatus">未连接</span>
+          </span>
+          <div class="terminal-actions">
+            <button class="icon-btn sm" id="sshConnectBtn" title="连接 / 断开"><i data-lucide="plug"></i></button>
+            <button class="icon-btn sm" id="sshClearBtn" title="清屏"><i data-lucide="eraser"></i></button>
+            <button class="icon-btn sm" id="closeTerminalBtn" title="关闭终端"><i data-lucide="x"></i></button>
+          </div>
+        </div>
+        <div class="terminal-body" id="terminalBody"></div>
+      </div>
+
       <div class="statusbar">
         <span id="cursorPos">行 1, 列 1</span>
         <span class="status-divider"></span>
-        <span id="langLabel">HTML</span>
+        <select id="langSelect" class="lang-select" title="切换语法高亮语言"></select>
         <span class="status-divider"></span>
         <span id="saveState" class="saved">已保存</span>
         <span class="status-spacer"></span>
@@ -117,11 +136,18 @@
         <div class="composer-box">
           <textarea id="composerInput" rows="3" placeholder="描述你想要的改动，Enter 发送，Shift + Enter 换行"></textarea>
           <div class="composer-actions">
-            <label class="check-chip" title="把当前文件内容一起发送给模型">
-              <input type="checkbox" id="attachFile" checked />
-              <i data-lucide="paperclip"></i>
-              <span>附带当前文件</span>
-            </label>
+            <div class="composer-chips">
+              <label class="check-chip" title="把当前文件内容一起发送给模型">
+                <input type="checkbox" id="attachFile" checked />
+                <i data-lucide="paperclip"></i>
+                <span>附带当前文件</span>
+              </label>
+              <label class="check-chip" title="把项目全部文件一起发送给模型">
+                <input type="checkbox" id="attachAll" />
+                <i data-lucide="files"></i>
+                <span>附带全部</span>
+              </label>
+            </div>
             <div class="composer-right">
               <button class="icon-btn sm" id="stopBtn" title="停止生成" hidden><i data-lucide="square"></i></button>
               <button class="send-btn" id="sendBtn" title="发送（Enter）"><i data-lucide="arrow-up"></i></button>
@@ -164,6 +190,10 @@
           <datalist id="modelOptions"></datalist>
         </label>
         <label class="field">
+          <span>SSH 网关地址（可选）</span>
+          <input id="setSshGateway" placeholder="wss://你的服务器/ws/ssh，留空则使用当前站点" autocomplete="off" />
+        </label>
+        <label class="field">
           <span>系统提示词</span>
           <textarea id="setSystem" rows="5"></textarea>
         </label>
@@ -171,7 +201,7 @@
           <button class="btn ghost" type="button" id="testConnBtn"><i data-lucide="refresh-cw"></i>测试连接</button>
           <span id="testResult" class="test-result"></span>
         </div>
-        <p class="modal-hint">设置保存在本浏览器 localStorage，Key 只发送给本机服务端用于请求你的接口。</p>
+        <p class="modal-hint">设置保存在本浏览器 localStorage，Key 只发送给服务端用于请求你的接口。SSH 终端需要部署 Node 服务端（含 /ws/ssh 网关），Cloudflare 纯静态部署不可用。</p>
       </div>
       <div class="modal-foot">
         <button value="cancel" class="btn ghost" formnovalidate>取消</button>
@@ -190,10 +220,76 @@
         <li><span>发送消息</span><kbd>Enter</kbd></li>
         <li><span>换行</span><kbd>Shift + Enter</kbd></li>
         <li><span>保存当前文件</span><kbd>Ctrl / Cmd + S</kbd></li>
-        <li><span>切换文件</span><kbd>点击标签页</kbd></li>
-        <li><span>代码写入当前文件</span><kbd>代码块右上角按钮</kbd></li>
+        <li><span>命令面板</span><kbd>Ctrl / Cmd + K</kbd></li>
+        <li><span>SSH 终端</span><kbd>Ctrl / Cmd + `</kbd></li>
+        <li><span>导入文件</span><kbd>拖拽到窗口</kbd></li>
+        <li><span>代码写入文件</span><kbd>代码块右上角按钮</kbd></li>
       </ul>
     </div>
+  </dialog>
+
+  <dialog id="sshDialog" class="modal">
+    <form method="dialog" id="sshForm">
+      <div class="modal-head">
+        <h2>连接 SSH 服务器</h2>
+        <button class="icon-btn sm" value="cancel" formnovalidate title="关闭"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <label class="field">
+            <span>主机</span>
+            <input id="sshHost" placeholder="192.168.1.10 或 example.com" autocomplete="off" required />
+          </label>
+          <label class="field narrow">
+            <span>端口</span>
+            <input id="sshPort" type="number" value="22" min="1" max="65535" />
+          </label>
+        </div>
+        <label class="field">
+          <span>用户名</span>
+          <input id="sshUser" placeholder="root" autocomplete="off" required />
+        </label>
+        <label class="field">
+          <span>认证方式</span>
+          <select id="sshAuth">
+            <option value="password">密码</option>
+            <option value="key">私钥</option>
+          </select>
+        </label>
+        <label class="field" id="sshPasswordField">
+          <span>密码</span>
+          <input id="sshPassword" type="password" autocomplete="new-password" />
+        </label>
+        <div id="sshKeyFields" hidden>
+          <label class="field">
+            <span>私钥（OpenSSH / PEM）</span>
+            <textarea id="sshKey" rows="4" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+          </label>
+          <label class="field">
+            <span>私钥密码（可选）</span>
+            <input id="sshPassphrase" type="password" autocomplete="new-password" />
+          </label>
+        </div>
+        <label class="field">
+          <span>网关口令（服务端设置 SSH_TOKEN 时必填）</span>
+          <input id="sshToken" type="password" autocomplete="off" />
+        </label>
+        <p class="modal-hint">凭据仅保存在当前页面内存中，不会写入 localStorage；连接经服务端 SSH 网关转发。</p>
+      </div>
+      <div class="modal-foot">
+        <button value="cancel" class="btn ghost" formnovalidate>取消</button>
+        <button value="connect" class="btn primary" id="sshConnectSubmit"><i data-lucide="plug-zap"></i>连接</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="paletteDialog" class="modal palette">
+    <div class="palette-search">
+      <i data-lucide="search"></i>
+      <input id="paletteInput" placeholder="搜索文件或执行命令…" autocomplete="off" />
+      <kbd>Esc</kbd>
+    </div>
+    <ul class="palette-list" id="paletteList"></ul>
   </dialog>
 
   <input type="file" id="uploadInput" multiple hidden />
@@ -212,8 +308,35 @@
   <script src="/vendor/codemirror/mode/markdown.min.js"></script>
   <script src="/vendor/codemirror/mode/python.min.js"></script>
   <script src="/vendor/codemirror/mode/shell.min.js"></script>
+  <script src="/vendor/codemirror/addon/mode/simple.min.js"></script>
+  <script src="/vendor/codemirror/mode/clike.min.js"></script>
+  <script src="/vendor/codemirror/mode/go.min.js"></script>
+  <script src="/vendor/codemirror/mode/rust.min.js"></script>
+  <script src="/vendor/codemirror/mode/sql.min.js"></script>
+  <script src="/vendor/codemirror/mode/yaml.min.js"></script>
+  <script src="/vendor/codemirror/mode/php.min.js"></script>
+  <script src="/vendor/codemirror/mode/ruby.min.js"></script>
+  <script src="/vendor/codemirror/mode/swift.min.js"></script>
+  <script src="/vendor/codemirror/mode/dart.min.js"></script>
+  <script src="/vendor/codemirror/mode/lua.min.js"></script>
+  <script src="/vendor/codemirror/mode/r.min.js"></script>
+  <script src="/vendor/codemirror/mode/perl.min.js"></script>
+  <script src="/vendor/codemirror/mode/powershell.min.js"></script>
+  <script src="/vendor/codemirror/mode/dockerfile.min.js"></script>
+  <script src="/vendor/codemirror/mode/nginx.min.js"></script>
+  <script src="/vendor/codemirror/mode/toml.min.js"></script>
+  <script src="/vendor/codemirror/mode/vue.min.js"></script>
+  <script src="/vendor/codemirror/mode/julia.min.js"></script>
+  <script src="/vendor/codemirror/mode/haskell.min.js"></script>
+  <script src="/vendor/codemirror/mode/clojure.min.js"></script>
+  <script src="/vendor/codemirror/mode/diff.min.js"></script>
+  <script src="/vendor/codemirror/mode/properties.min.js"></script>
+  <script src="/vendor/codemirror/mode/protobuf.min.js"></script>
+  <script src="/vendor/codemirror/mode/sass.min.js"></script>
   <script src="/vendor/codemirror/addon/edit/closebrackets.min.js"></script>
   <script src="/vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
+  <script src="/vendor/xterm/xterm.js"></script>
+  <script src="/vendor/xterm/addon-fit.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

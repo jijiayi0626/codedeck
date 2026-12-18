@@ -10,14 +10,17 @@ const LS = {
   messages: 'codedeck.messages',
   theme: 'codedeck.theme',
   project: 'codedeck.project',
+  lang: 'codedeck.lang',
+  ssh: 'codedeck.ssh',
 };
 
 const DEFAULT_SYSTEM = [
-  '你是一名资深软件工程师，正在和用户一起编辑一个前端小项目。',
+  '你是一名资深软件工程师，正在和用户一起编辑一个真实项目，支持任意编程语言（HTML/CSS/JS/TS、Python、Go、Rust、Java、C/C++、PHP、Ruby、SQL、Shell、Docker 等）。',
   '规则：',
   '1. 使用中文回答，代码注释也用中文。',
   '2. 修改代码时，直接给出该文件的完整内容，放在带语言标记的代码块里。',
-  '3. 先给代码，再用一两句话说明改动点，不要长篇解释。',
+  '3. 涉及多个文件时，在每个代码块前用一行「### 文件名」标注路径，例如 ### src/app.js，方便一键全部写入。',
+  '4. 先给代码，再用一两句话说明改动点，不要长篇解释。',
 ].join('\n');
 
 const DEFAULT_FILES = {
@@ -149,42 +152,58 @@ render();
 `,
 };
 
-const EXT_LANG = {
-  html: 'html',
-  htm: 'html',
-  css: 'css',
-  scss: 'css',
-  less: 'css',
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  jsx: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  json: 'json',
-  md: 'markdown',
-  py: 'python',
-  sh: 'shell',
-  bash: 'shell',
-  txt: 'text',
-};
+const LANGS = [
+  { id: 'text', label: '纯文本', ext: ['txt', 'log'], mode: null, icon: 'file-text' },
+  { id: 'html', label: 'HTML', ext: ['html', 'htm'], mode: 'htmlmixed', icon: 'file-code' },
+  { id: 'css', label: 'CSS', ext: ['css'], mode: 'css', icon: 'palette' },
+  { id: 'scss', label: 'SCSS', ext: ['scss'], mode: 'css', icon: 'palette' },
+  { id: 'less', label: 'Less', ext: ['less'], mode: 'css', icon: 'palette' },
+  { id: 'sass', label: 'Sass', ext: ['sass'], mode: 'sass', icon: 'palette' },
+  { id: 'javascript', label: 'JavaScript', ext: ['js', 'mjs', 'cjs', 'jsx'], mode: 'javascript', icon: 'file-code' },
+  { id: 'typescript', label: 'TypeScript', ext: ['ts', 'tsx'], mode: { name: 'javascript', typescript: true }, icon: 'file-code' },
+  { id: 'json', label: 'JSON', ext: ['json', 'webmanifest', 'map'], mode: { name: 'javascript', json: true }, icon: 'braces' },
+  { id: 'markdown', label: 'Markdown', ext: ['md', 'markdown'], mode: 'markdown', icon: 'file-text' },
+  { id: 'xml', label: 'XML / SVG', ext: ['xml', 'svg'], mode: 'xml', icon: 'code' },
+  { id: 'yaml', label: 'YAML', ext: ['yml', 'yaml'], mode: 'yaml', icon: 'settings' },
+  { id: 'toml', label: 'TOML', ext: ['toml'], mode: 'toml', icon: 'settings' },
+  { id: 'ini', label: 'INI / Properties', ext: ['ini', 'conf', 'properties', 'env'], mode: 'properties', icon: 'settings' },
+  { id: 'python', label: 'Python', ext: ['py', 'pyw'], mode: 'python', icon: 'file-code' },
+  { id: 'shell', label: 'Shell', ext: ['sh', 'bash', 'zsh', 'fish'], mode: 'shell', icon: 'terminal' },
+  { id: 'powershell', label: 'PowerShell', ext: ['ps1', 'psm1'], mode: 'powershell', icon: 'terminal' },
+  { id: 'batch', label: 'Batch', ext: ['bat', 'cmd'], mode: 'shell', icon: 'terminal' },
+  { id: 'c', label: 'C', ext: ['c', 'h'], mode: 'text/x-csrc', icon: 'cpu' },
+  { id: 'cpp', label: 'C++', ext: ['cpp', 'cc', 'cxx', 'hpp', 'hh'], mode: 'text/x-c++src', icon: 'cpu' },
+  { id: 'csharp', label: 'C#', ext: ['cs'], mode: 'text/x-csharp', icon: 'cpu' },
+  { id: 'java', label: 'Java', ext: ['java'], mode: 'text/x-java', icon: 'coffee' },
+  { id: 'kotlin', label: 'Kotlin', ext: ['kt', 'kts'], mode: 'text/x-kotlin', icon: 'file-code' },
+  { id: 'scala', label: 'Scala', ext: ['scala'], mode: 'text/x-scala', icon: 'file-code' },
+  { id: 'objectivec', label: 'Objective-C', ext: ['m', 'mm'], mode: 'text/x-objectivec', icon: 'file-code' },
+  { id: 'go', label: 'Go', ext: ['go'], mode: 'go', icon: 'file-code' },
+  { id: 'rust', label: 'Rust', ext: ['rs'], mode: 'rust', icon: 'file-code' },
+  { id: 'swift', label: 'Swift', ext: ['swift'], mode: 'swift', icon: 'file-code' },
+  { id: 'dart', label: 'Dart', ext: ['dart'], mode: 'dart', icon: 'file-code' },
+  { id: 'php', label: 'PHP', ext: ['php'], mode: 'php', icon: 'globe' },
+  { id: 'ruby', label: 'Ruby', ext: ['rb'], mode: 'ruby', icon: 'gem' },
+  { id: 'lua', label: 'Lua', ext: ['lua'], mode: 'lua', icon: 'moon' },
+  { id: 'perl', label: 'Perl', ext: ['pl', 'pm'], mode: 'perl', icon: 'file-code' },
+  { id: 'r', label: 'R', ext: ['r'], mode: 'r', icon: 'sigma' },
+  { id: 'julia', label: 'Julia', ext: ['jl'], mode: 'julia', icon: 'file-code' },
+  { id: 'haskell', label: 'Haskell', ext: ['hs'], mode: 'haskell', icon: 'file-code' },
+  { id: 'clojure', label: 'Clojure', ext: ['clj', 'cljs'], mode: 'clojure', icon: 'file-code' },
+  { id: 'sql', label: 'SQL', ext: ['sql'], mode: 'sql', icon: 'database' },
+  { id: 'vue', label: 'Vue', ext: ['vue'], mode: 'vue', icon: 'component' },
+  { id: 'dockerfile', label: 'Dockerfile', ext: ['dockerfile'], mode: 'dockerfile', icon: 'container' },
+  { id: 'nginx', label: 'Nginx', ext: ['nginx'], mode: 'nginx', icon: 'server' },
+  { id: 'diff', label: 'Diff / Patch', ext: ['diff', 'patch'], mode: 'diff', icon: 'git-compare' },
+  { id: 'protobuf', label: 'Protobuf', ext: ['proto'], mode: 'protobuf', icon: 'file-code' },
+];
 
-const EXT_ICON = {
-  json: 'file-json',
-  css: 'palette',
-  scss: 'palette',
-  less: 'palette',
-  html: 'file-code',
-  htm: 'file-code',
-  js: 'file-code',
-  mjs: 'file-code',
-  jsx: 'file-code',
-  ts: 'file-code',
-  tsx: 'file-code',
-  py: 'file-code',
-  sh: 'file-code',
-  md: 'file-text',
-};
+const LANG_BY_ID = {};
+const LANG_BY_EXT = {};
+for (const lang of LANGS) {
+  LANG_BY_ID[lang.id] = lang;
+  for (const ext of lang.ext) LANG_BY_EXT[ext] = lang;
+}
 
 /* ---------------- DOM ---------------- */
 
@@ -196,7 +215,7 @@ const el = {
   fileFilter: $('fileFilter'),
   fileCount: $('fileCount'),
   cursorPos: $('cursorPos'),
-  langLabel: $('langLabel'),
+  langSelect: $('langSelect'),
   saveState: $('saveState'),
   charCount: $('charCount'),
   previewWrap: $('previewWrap'),
@@ -232,6 +251,28 @@ const el = {
   renameFileBtn: $('renameFileBtn'),
   downloadFileBtn: $('downloadFileBtn'),
   deleteFileBtn: $('deleteFileBtn'),
+  attachAll: $('attachAll'),
+  setSshGateway: $('setSshGateway'),
+  terminalBtn: $('terminalBtn'),
+  terminalWrap: $('terminalWrap'),
+  terminalBody: $('terminalBody'),
+  sshStatus: $('sshStatus'),
+  sshDialog: $('sshDialog'),
+  sshForm: $('sshForm'),
+  sshHost: $('sshHost'),
+  sshPort: $('sshPort'),
+  sshUser: $('sshUser'),
+  sshAuth: $('sshAuth'),
+  sshPassword: $('sshPassword'),
+  sshPasswordField: $('sshPasswordField'),
+  sshKey: $('sshKey'),
+  sshKeyFields: $('sshKeyFields'),
+  sshPassphrase: $('sshPassphrase'),
+  sshToken: $('sshToken'),
+  sshTokenField: $('sshToken'),
+  paletteDialog: $('paletteDialog'),
+  paletteInput: $('paletteInput'),
+  paletteList: $('paletteList'),
 };
 
 const state = {
@@ -249,6 +290,7 @@ const state = {
   sending: false,
   abort: null,
   lastUsage: null,
+  langOverride: {},
 };
 
 let cm = null;
@@ -306,24 +348,28 @@ function extOf(name) {
   return (String(name).split('.').pop() || '').toLowerCase();
 }
 
+function langAutoOf(name) {
+  const base = String(name).split('/').pop().toLowerCase();
+  if (base === 'dockerfile' || base.startsWith('dockerfile.')) return 'dockerfile';
+  if (base === 'nginx.conf') return 'nginx';
+  const found = LANG_BY_EXT[extOf(name)];
+  return found ? found.id : 'text';
+}
+
 function langOf(name) {
-  return EXT_LANG[extOf(name)] || extOf(name) || 'text';
+  const override = state.langOverride[String(name)];
+  if (override && LANG_BY_ID[override]) return override;
+  return langAutoOf(name);
 }
 
 function modeOf(name) {
-  const lang = langOf(name);
-  if (lang === 'html') return 'htmlmixed';
-  if (lang === 'markdown') return 'markdown';
-  if (lang === 'python') return 'python';
-  if (lang === 'shell') return 'shell';
-  if (lang === 'json' || lang === 'javascript' || lang === 'typescript') return 'javascript';
-  if (lang === 'css') return 'css';
-  if (lang === 'text') return null;
-  return 'javascript';
+  const lang = LANG_BY_ID[langOf(name)];
+  return lang ? lang.mode : null;
 }
 
 function iconFor(name) {
-  return EXT_ICON[extOf(name)] || 'file-text';
+  const lang = LANG_BY_ID[langOf(name)];
+  return (lang && lang.icon) || 'file-text';
 }
 
 function downloadBlob(blob, filename) {
@@ -353,6 +399,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem(LS.theme, JSON.stringify(theme));
   if (cm) cm.setOption('theme', theme === 'dark' ? 'dracula' : 'default');
+  if (ssh.term) ssh.term.options.theme = terminalTheme();
 }
 
 /* ---------------- 文件与标签 ---------------- */
@@ -619,7 +666,9 @@ function updateCursor() {
 function updateStatus() {
   if (!cm) return;
   el.charCount.textContent = `${cm.getValue().length} 字符`;
-  el.langLabel.textContent = langOf(state.current).toUpperCase();
+  el.langSelect.value = langOf(state.current);
+  el.langSelect.title =
+    state.langOverride[state.current] ? '已手动指定语法高亮' : '按扩展名自动识别语法高亮';
   updateCursor();
 }
 
@@ -677,6 +726,36 @@ function renderMarkdown(text) {
   return window.DOMPurify ? window.DOMPurify.sanitize(raw) : raw;
 }
 
+const FILE_EXTS = [...new Set(LANGS.flatMap((lang) => lang.ext))].sort((a, b) => b.length - a.length);
+const FILE_NAME_RE = new RegExp(`([\\w][\\w./-]*\\.(?:${FILE_EXTS.join('|')}))\\b`, 'i');
+
+function detectFileForBlock(pre) {
+  const classes = pre.querySelector('code')?.classList || [];
+  for (const cls of classes) {
+    if (!cls.startsWith('language-')) continue;
+    const info = cls.slice(9);
+    const match = info.match(FILE_NAME_RE);
+    if (match) return match[1];
+  }
+
+  let node = pre.previousElementSibling;
+  for (let i = 0; node && i < 2; i += 1) {
+    const text = (node.textContent || '').trim();
+    if (text.length <= 160) {
+      const match = text.match(FILE_NAME_RE);
+      if (match) return match[1];
+    }
+    node = node.previousElementSibling;
+  }
+
+  const firstLine = (pre.textContent || '').split('\n').slice(0, 2).join('\n');
+  const comment = firstLine.match(
+    /^\s*(?:\/\/|#|--|;|\/\*|<!--)\s*([\w][\w./-]*\.[\w]{1,12})\s*(?:\*\/|-->)?\s*$/m
+  );
+  if (comment && FILE_NAME_RE.test(comment[1])) return comment[1];
+  return '';
+}
+
 function enhanceCodeBlocks(container) {
   container.querySelectorAll('pre').forEach((pre) => {
     if (pre.closest('.code-block')) return;
@@ -684,7 +763,8 @@ function enhanceCodeBlocks(container) {
     if (!code) return;
 
     const langMatch = [...code.classList].find((c) => c.startsWith('language-'));
-    const lang = langMatch ? langMatch.slice(9) : 'code';
+    const lang = langMatch ? langMatch.slice(9).split(/\s+/)[0] : 'code';
+    const filename = detectFileForBlock(pre);
 
     if (window.hljs && lang !== 'code') {
       try {
@@ -696,12 +776,24 @@ function enhanceCodeBlocks(container) {
 
     const wrapper = document.createElement('div');
     wrapper.className = 'code-block';
+    if (filename) wrapper.dataset.file = filename;
 
     const head = document.createElement('div');
     head.className = 'code-head';
 
     const label = document.createElement('span');
+    label.className = 'code-lang';
     label.textContent = lang;
+
+    const headRight = document.createElement('div');
+    headRight.className = 'code-head-right';
+    if (filename) {
+      const fileLabel = document.createElement('span');
+      fileLabel.className = 'code-file';
+      fileLabel.textContent = filename;
+      fileLabel.title = `将写入 ${filename}`;
+      headRight.appendChild(fileLabel);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'code-actions';
@@ -716,39 +808,47 @@ function enhanceCodeBlocks(container) {
       btn.innerHTML = `<i data-lucide="${iconName}"></i>${text}`;
       actions.appendChild(btn);
     }
+    headRight.appendChild(actions);
 
-    head.append(label, actions);
+    head.append(label, headRight);
     pre.replaceWith(wrapper);
     wrapper.append(head, pre);
   });
 }
 
 function targetFileForLang(lang) {
-  const map = {
+  const id = String(lang || '').toLowerCase();
+  const aliases = {
+    js: 'javascript',
+    jsx: 'javascript',
+    ts: 'typescript',
+    tsx: 'typescript',
+    py: 'python',
+    rb: 'ruby',
+    sh: 'shell',
+    bash: 'shell',
+    zsh: 'shell',
+    md: 'markdown',
+    yml: 'yaml',
+    cs: 'csharp',
+    cpp: 'cpp',
+    'c++': 'cpp',
     html: 'html',
-    css: 'css',
-    js: 'js',
-    javascript: 'js',
-    ts: 'ts',
-    typescript: 'ts',
     json: 'json',
-    py: 'py',
-    python: 'py',
-    md: 'md',
-    markdown: 'md',
-    sh: 'sh',
-    bash: 'sh',
   };
-  const ext = map[(lang || '').toLowerCase()];
-  if (!ext) return state.current;
-  if (state.current.endsWith(`.${ext}`)) return state.current;
-  return Object.keys(state.files).find((n) => n.endsWith(`.${ext}`)) || state.current;
+  const info = LANG_BY_ID[id] || LANG_BY_ID[aliases[id]];
+  if (!info) return state.current;
+  const exts = info.ext;
+  if (exts.some((ext) => state.current.toLowerCase().endsWith(`.${ext}`))) return state.current;
+  return (
+    Object.keys(state.files).find((name) => {
+      const lower = name.toLowerCase();
+      return exts.some((ext) => lower.endsWith(`.${ext}`));
+    }) || state.current
+  );
 }
 
-function applyCode(code, lang) {
-  const target = targetFileForLang(lang);
-  const existing = state.files[target] ?? '';
-  if (existing.trim() && !window.confirm(`用这段代码覆盖「${target}」的全部内容？`)) return;
+function writeFile(target, code) {
   state.files[target] = code;
   if (target === state.current) {
     cm.setValue(code);
@@ -758,8 +858,40 @@ function applyCode(code, lang) {
   }
   cm.setCursor({ line: Math.max(cm.lineCount() - 1, 0), ch: 0 });
   persistFiles();
+  renderFiles();
   updateStatus();
+}
+
+function applyCode(code, lang, filename) {
+  const target = filename || targetFileForLang(lang);
+  const existing = state.files[target];
+  if (existing === undefined) {
+    if (!window.confirm(`文件「${target}」不存在，新建并写入？`)) return;
+  } else if (existing.trim() && !window.confirm(`用这段代码覆盖「${target}」的全部内容？`)) {
+    return;
+  }
+  writeFile(target, code);
   toast(`已写入 ${target}`);
+}
+
+function applyAllInMessage(wrap) {
+  const blocks = [...wrap.querySelectorAll('.code-block[data-file]')];
+  if (!blocks.length) {
+    toast('没有识别到带文件名的代码块');
+    return;
+  }
+  const files = [...new Set(blocks.map((block) => block.dataset.file))];
+  if (!window.confirm(`将写入 ${files.length} 个文件：\n${files.join('\n')}\n\n同名文件会被整体覆盖。`)) return;
+
+  const written = [];
+  for (const block of blocks) {
+    const code = block.querySelector('code')?.textContent ?? '';
+    writeFile(block.dataset.file, code);
+    written.push(block.dataset.file);
+  }
+  openFile(written[0]);
+  renderFiles();
+  toast(`已写入 ${new Set(written).size} 个文件`);
 }
 
 /* ---------------- 对话渲染 ---------------- */
@@ -827,6 +959,19 @@ function buildMessage(message, index, isLast) {
   copyBtn.dataset.msgAction = 'copy';
   copyBtn.innerHTML = '<i data-lucide="copy"></i>复制';
   actions.appendChild(copyBtn);
+
+  if (message.role === 'assistant') {
+    const files = [...new Set([...body.querySelectorAll('.code-block[data-file]')].map((b) => b.dataset.file))];
+    if (files.length >= 2) {
+      const applyAllBtn = document.createElement('button');
+      applyAllBtn.type = 'button';
+      applyAllBtn.className = 'msg-btn accent';
+      applyAllBtn.dataset.msgAction = 'apply-all';
+      applyAllBtn.innerHTML = `<i data-lucide="layers"></i>全部写入（${files.length} 个文件）`;
+      actions.appendChild(applyAllBtn);
+    }
+  }
+
   if (message.role === 'assistant' && isLast) {
     const regenBtn = document.createElement('button');
     regenBtn.type = 'button';
@@ -925,6 +1070,9 @@ function handleSseBlock(block, handlers) {
       case 'response.output_text.delta':
         if (obj.delta) handlers.onDelta(obj.delta);
         return;
+      case 'response.function_call_arguments.delta':
+        if (obj.delta && handlers.onToolDelta) handlers.onToolDelta(obj.delta);
+        return;
       case 'response.completed':
       case 'response.done': {
         const usage = obj.response?.usage;
@@ -977,9 +1125,14 @@ async function consumeStream(res, handlers) {
 function extractJsonText(data) {
   if (typeof data.output_text === 'string') return data.output_text;
   if (Array.isArray(data.output)) {
-    return data.output
+    const text = data.output
       .map((item) => (item.content || []).map((part) => part.text || '').join(''))
       .join('');
+    if (text) return text;
+    const calls = data.output
+      .filter((item) => item.type === 'function_call')
+      .map((item) => `模型尝试调用工具 ${item.name || ''}，参数：\n${item.arguments || ''}`);
+    if (calls.length) return calls.join('\n\n');
   }
   if (Array.isArray(data.choices)) {
     return data.choices.map((choice) => choice.message?.content || '').join('');
@@ -989,15 +1142,19 @@ function extractJsonText(data) {
 
 async function readError(res) {
   const raw = await res.text();
+  let message = raw || `HTTP ${res.status}`;
   try {
     const data = JSON.parse(raw);
     const detail = data.error?.message || data.error || data.message;
-    if (typeof detail === 'string') return detail;
-    if (detail) return JSON.stringify(detail);
+    if (typeof detail === 'string') message = detail;
+    else if (detail) message = JSON.stringify(detail);
   } catch {
     /* 非 JSON 错误体 */
   }
-  return raw || `HTTP ${res.status}`;
+  if (res.status === 503 || /service temporarily unavailable/i.test(message)) {
+    return `${message}（上游通道暂时不可用，可能是官方客户端通道限流或维护，请稍后重试，或在设置里更换 Base URL / API Key）`;
+  }
+  return message;
 }
 
 /* ---------------- 发送逻辑 ---------------- */
@@ -1011,6 +1168,7 @@ function effectiveSettings() {
     model: saved.model || server.model || '',
     apiKey: saved.apiKey || '',
     system: saved.system || DEFAULT_SYSTEM,
+    sshGateway: saved.sshGateway || '',
   };
 }
 
@@ -1019,6 +1177,28 @@ function fileContextBlock() {
   const content = state.files[name] ?? '';
   const capped = content.length > 30000 ? `${content.slice(0, 30000)}\n/* 内容过长，已截断 */` : content;
   return `【当前文件：${name}】\n\`\`\`${langOf(name)}\n${capped}\n\`\`\`\n\n`;
+}
+
+function allFilesContextBlock() {
+  const names = Object.keys(state.files).filter((name) => name !== state.current);
+  if (!names.length) return '';
+  const parts = [];
+  let budget = 60000;
+  for (const name of names) {
+    if (budget <= 0) break;
+    const raw = state.files[name] ?? '';
+    const content = raw.length > budget ? `${raw.slice(0, budget)}\n/* 内容过长，已截断 */` : raw;
+    budget -= content.length;
+    parts.push(`【文件：${name}】\n\`\`\`${langOf(name)}\n${content}\n\`\`\``);
+  }
+  return parts.length ? `【项目其他文件】\n${parts.join('\n\n')}\n\n` : '';
+}
+
+function buildContextBlock() {
+  let block = '';
+  if (el.attachFile.checked) block += fileContextBlock();
+  if (el.attachAll.checked) block += allFilesContextBlock();
+  return block;
 }
 
 function toggleSending(sending) {
@@ -1054,7 +1234,7 @@ async function sendMessage(textArg, options = {}) {
   scrollToBottom(true);
 
   const eff = effectiveSettings();
-  const context = el.attachFile.checked ? fileContextBlock() : '';
+  const context = buildContextBlock();
   const history = state.messages.slice(-20).map((m) => ({ role: m.role, content: m.content }));
   if (history.length) {
     const last = history[history.length - 1];
@@ -1069,6 +1249,7 @@ async function sendMessage(textArg, options = {}) {
   state.abort = controller;
 
   let answer = '';
+  let toolArgs = '';
   let usage = null;
 
   try {
@@ -1101,12 +1282,19 @@ async function sendMessage(textArg, options = {}) {
           body.textContent = answer;
           scrollToBottom(false);
         },
+        onToolDelta(delta) {
+          toolArgs += delta;
+        },
         onUsage(nextUsage) {
           usage = nextUsage;
         },
       });
     }
 
+    if (!answer.trim() && toolArgs.trim()) {
+      answer = `模型尝试调用工具，参数如下：\n\n${toolArgs}`;
+      body.textContent = answer;
+    }
     if (!answer.trim()) throw new Error('接口没有返回内容');
 
     bubble.remove();
@@ -1221,6 +1409,7 @@ function openSettings() {
   el.setBaseUrl.value = saved.baseUrl || state.server.baseUrl || '';
   el.setApiKey.value = saved.apiKey || '';
   el.setModel.value = saved.model || state.server.model || '';
+  el.setSshGateway.value = saved.sshGateway || '';
   el.setSystem.value = saved.system || '';
   el.testResult.textContent = '';
   el.testResult.className = 'test-result';
@@ -1264,6 +1453,390 @@ async function testConnection() {
   }
 }
 
+/* ---------------- SSH 终端 ---------------- */
+
+const ssh = {
+  term: null,
+  fit: null,
+  ws: null,
+  connected: false,
+  lastProfile: loadJSON(LS.ssh, null),
+};
+
+function setSshStatus(text, cls) {
+  el.sshStatus.textContent = text;
+  el.sshStatus.className = `ssh-status ${cls || ''}`.trim();
+}
+
+function terminalTheme() {
+  return state.theme === 'dark'
+    ? {
+        background: '#0b0e14',
+        foreground: '#e7ecf3',
+        cursor: '#6c8cff',
+        selectionBackground: 'rgba(108, 140, 255, 0.28)',
+        black: '#0b0e14',
+        brightBlack: '#66738a',
+      }
+    : {
+        background: '#ffffff',
+        foreground: '#1c2433',
+        cursor: '#3f66f0',
+        selectionBackground: 'rgba(63, 102, 240, 0.18)',
+      };
+}
+
+function initTerminal() {
+  if (ssh.term) {
+    ssh.term.options.theme = terminalTheme();
+    return;
+  }
+  if (!window.Terminal || !window.FitAddon) {
+    toast('终端组件未加载');
+    return;
+  }
+  ssh.term = new window.Terminal({
+    cursorBlink: true,
+    fontSize: 12.5,
+    fontFamily: '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
+    scrollback: 4000,
+    theme: terminalTheme(),
+  });
+  ssh.fit = new window.FitAddon.FitAddon();
+  ssh.term.loadAddon(ssh.fit);
+  ssh.term.open(el.terminalBody);
+  ssh.term.onData((data) => {
+    if (ssh.ws && ssh.ws.readyState === 1) ssh.ws.send(JSON.stringify({ type: 'data', data }));
+  });
+  ssh.term.onResize(({ cols, rows }) => {
+    if (ssh.ws && ssh.ws.readyState === 1) ssh.ws.send(JSON.stringify({ type: 'resize', cols, rows }));
+  });
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (!el.terminalWrap.hidden) setTimeout(() => ssh.fit && ssh.fit.fit(), 20);
+    }).observe(el.terminalBody);
+  }
+  ssh.term.writeln('\x1b[38;5;110mCodeDeck SSH 终端\x1b[0m');
+  ssh.term.writeln('点击右上角插头图标连接服务器，凭据不会写入本地存储。');
+}
+
+function showTerminal() {
+  el.terminalWrap.hidden = false;
+  el.terminalBtn.classList.add('active');
+  initTerminal();
+  setTimeout(() => {
+    if (ssh.fit) ssh.fit.fit();
+    if (ssh.term) ssh.term.focus();
+    if (cm) cm.refresh();
+  }, 50);
+}
+
+function openTerminal() {
+  showTerminal();
+  if (!ssh.connected && !ssh.ws) openSshDialog();
+}
+
+function closeTerminal() {
+  el.terminalWrap.hidden = true;
+  el.terminalBtn.classList.remove('active');
+  setTimeout(() => cm && cm.refresh(), 30);
+}
+
+function gatewayUrl() {
+  const custom = effectiveSettings().sshGateway;
+  if (custom) return custom;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}/ws/ssh`;
+}
+
+function disconnectSsh(quiet) {
+  if (ssh.ws) {
+    try {
+      if (ssh.ws.readyState === 1) ssh.ws.send(JSON.stringify({ type: 'disconnect' }));
+    } catch {
+      /* 忽略 */
+    }
+    try {
+      ssh.ws.close();
+    } catch {
+      /* 忽略 */
+    }
+  }
+  ssh.ws = null;
+  ssh.connected = false;
+  setSshStatus('未连接', '');
+  if (!quiet && ssh.term) ssh.term.writeln('\r\n\x1b[33m已断开连接\x1b[0m');
+}
+
+function connectSsh(profile) {
+  showTerminal();
+  initTerminal();
+  if (!ssh.term) return;
+  if (ssh.ws) disconnectSsh(true);
+
+  ssh.lastProfile = {
+    name: profile.name,
+    host: profile.host,
+    port: profile.port,
+    username: profile.username,
+    auth: profile.auth,
+  };
+  saveJSON(LS.ssh, ssh.lastProfile);
+
+  let url;
+  try {
+    url = gatewayUrl();
+  } catch (err) {
+    setSshStatus('网关地址无效', 'error');
+    toast(err.message);
+    return;
+  }
+
+  setSshStatus('连接中…', 'warn');
+  ssh.term.writeln(`\r\n\x1b[38;5;110m正在连接 ${profile.username}@${profile.host}:${profile.port}…\x1b[0m`);
+
+  let ws;
+  try {
+    ws = new WebSocket(url);
+  } catch (err) {
+    setSshStatus('网关地址无效', 'error');
+    ssh.term.writeln(`\r\n\x1b[31m无法连接网关：${err.message}\x1b[0m`);
+    return;
+  }
+  ssh.ws = ws;
+
+  ws.onopen = () => {
+    ws.send(
+      JSON.stringify({
+        type: 'connect',
+        ...profile,
+        cols: ssh.term.cols,
+        rows: ssh.term.rows,
+      })
+    );
+  };
+  ws.onmessage = (event) => {
+    let msg;
+    try {
+      msg = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (msg.type === 'ready') {
+      ssh.connected = true;
+      setSshStatus('已连接', 'ok');
+      setTimeout(() => {
+        if (ssh.fit) ssh.fit.fit();
+        if (ssh.term) ssh.term.focus();
+      }, 50);
+    } else if (msg.type === 'data') {
+      ssh.term.write(msg.data);
+    } else if (msg.type === 'status') {
+      setSshStatus(msg.message, 'warn');
+    } else if (msg.type === 'error') {
+      ssh.connected = false;
+      setSshStatus('连接失败', 'error');
+      ssh.term.writeln(`\r\n\x1b[31m${msg.message}\x1b[0m`);
+    } else if (msg.type === 'close') {
+      ssh.connected = false;
+      setSshStatus('已断开', '');
+      ssh.term.writeln(`\r\n\x1b[33m${msg.message || '连接已断开'}\x1b[0m`);
+    }
+  };
+  ws.onerror = () => setSshStatus('网关不可用', 'error');
+  ws.onclose = () => {
+    if (ssh.connected) setSshStatus('已断开', '');
+    ssh.connected = false;
+    ssh.ws = null;
+  };
+}
+
+function openSshDialog() {
+  if (!state.server.ssh) {
+    toast('当前站点没有 Node SSH 网关，请在设置里填写自建网关地址');
+  }
+  const profile = ssh.lastProfile || {};
+  el.sshHost.value = profile.host || '';
+  el.sshPort.value = profile.port || 22;
+  el.sshUser.value = profile.username || '';
+  el.sshAuth.value = profile.auth === 'key' ? 'key' : 'password';
+  el.sshPassword.value = '';
+  el.sshKey.value = '';
+  el.sshPassphrase.value = '';
+  el.sshToken.value = '';
+  toggleSshAuthFields();
+  el.sshDialog.showModal();
+  setTimeout(() => el.sshHost.focus(), 30);
+}
+
+function toggleSshAuthFields() {
+  const isKey = el.sshAuth.value === 'key';
+  el.sshPasswordField.hidden = isKey;
+  el.sshKeyFields.hidden = !isKey;
+  el.sshPassword.required = !isKey;
+  el.sshKey.required = isKey;
+}
+
+/* ---------------- 命令面板 ---------------- */
+
+const paletteActions = [
+  { id: 'new-file', label: '新建文件', hint: '文件', icon: 'file-plus', run: newFile },
+  { id: 'import', label: '导入本地文件', hint: '文件', icon: 'upload', run: () => el.uploadInput.click() },
+  { id: 'export', label: '导出项目 ZIP', hint: '文件', icon: 'download', run: exportZip },
+  { id: 'preview', label: '打开 / 关闭实时预览', hint: '视图', icon: 'play', run: () => togglePreview() },
+  { id: 'terminal', label: '打开 SSH 终端', hint: '工具', icon: 'terminal', run: openTerminal },
+  { id: 'settings', label: '接口与网关设置', hint: '工具', icon: 'settings', run: openSettings },
+  { id: 'theme', label: '切换深色 / 浅色主题', hint: '视图', icon: 'moon', run: () => applyTheme(state.theme === 'dark' ? 'light' : 'dark') },
+  { id: 'rename', label: '重命名当前文件', hint: '文件', icon: 'pencil', run: () => renameFile() },
+  { id: 'download', label: '下载当前文件', hint: '文件', icon: 'file-down', run: () => downloadFile() },
+  { id: 'delete', label: '删除当前文件', hint: '文件', icon: 'trash-2', run: () => deleteFile() },
+  { id: 'clear-chat', label: '清空对话记录', hint: '对话', icon: 'eraser', run: () => $('clearChatBtn').click() },
+];
+
+let paletteItems = [];
+let paletteIndex = 0;
+
+function openPalette() {
+  if (el.paletteDialog.open) return;
+  el.paletteInput.value = '';
+  paletteIndex = 0;
+  renderPalette('');
+  el.paletteDialog.showModal();
+  setTimeout(() => el.paletteInput.focus(), 20);
+}
+
+function renderPalette(query) {
+  const keyword = query.trim().toLowerCase();
+  const files = Object.keys(state.files).map((name) => ({
+    kind: 'file',
+    label: name,
+    hint: '文件',
+    icon: iconFor(name),
+    run: () => openFile(name),
+  }));
+  const all = [
+    ...files.filter((item) => !keyword || item.label.toLowerCase().includes(keyword)),
+    ...paletteActions.filter((item) => !keyword || item.label.toLowerCase().includes(keyword)),
+  ].slice(0, 60);
+
+  paletteItems = all;
+  paletteIndex = Math.min(paletteIndex, Math.max(all.length - 1, 0));
+  el.paletteList.innerHTML = '';
+
+  if (!all.length) {
+    const li = document.createElement('li');
+    li.className = 'palette-empty';
+    li.textContent = '没有匹配项';
+    el.paletteList.appendChild(li);
+    return;
+  }
+
+  all.forEach((item, index) => {
+    const li = document.createElement('li');
+    li.className = 'palette-item' + (index === paletteIndex ? ' active' : '');
+    li.dataset.index = String(index);
+    li.innerHTML = `<i data-lucide="${item.icon}"></i><span class="palette-label"></span><span class="palette-hint"></span>`;
+    li.querySelector('.palette-label').textContent = item.label;
+    li.querySelector('.palette-hint').textContent = item.hint;
+    el.paletteList.appendChild(li);
+  });
+  refreshIcons();
+}
+
+function runPalette(index) {
+  const item = paletteItems[index];
+  if (!item) return;
+  el.paletteDialog.close();
+  setTimeout(() => item.run(), 0);
+}
+
+/* ---------------- 导入 ---------------- */
+
+async function importEntries(entryList) {
+  const collected = [];
+
+  const readEntry = async (entry, prefix) => {
+    if (!entry) return;
+    if (entry.isFile) {
+      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+      collected.push({ name: prefix + file.name, file });
+      return;
+    }
+    if (entry.isDirectory) {
+      if (/^(node_modules|\.git|dist|\.next|build)$/i.test(entry.name)) return;
+      const reader = entry.createReader();
+      const children = await new Promise((resolve) => {
+        const all = [];
+        const next = () =>
+          reader.readEntries(
+            (batch) => {
+              if (!batch.length) return resolve(all);
+              all.push(...batch);
+              next();
+            },
+            () => resolve(all)
+          );
+        next();
+      });
+      for (const child of children) await readEntry(child, `${prefix}${entry.name}/`);
+    }
+  };
+
+  for (const entry of entryList) await readEntry(entry, '');
+
+  let imported = 0;
+  for (const { name, file } of collected) {
+    if (file.size > 2 * 1024 * 1024) {
+      toast(`${name} 超过 2MB，已跳过`);
+      continue;
+    }
+    state.files[name] = await file.text();
+    imported += 1;
+  }
+  if (!imported) return;
+  persistFiles();
+  const first = collected.find((item) => state.files[item.name] !== undefined);
+  if (first) openFile(first.name);
+  renderFiles();
+  toast(`已导入 ${imported} 个文件`);
+}
+
+async function importFiles(fileList) {
+  const files = [...fileList];
+  if (!files.length) return;
+  await importEntries(
+    files.map((file) => ({
+      isFile: true,
+      name: file.name,
+      file: (resolve) => resolve(file),
+    }))
+  );
+}
+
+/* ---------------- 语言选择 ---------------- */
+
+function buildLangOptions() {
+  el.langSelect.innerHTML = LANGS.map(
+    (lang) => `<option value="${lang.id}">${lang.label}</option>`
+  ).join('');
+}
+
+function changeLanguage(value) {
+  if (!state.current) return;
+  if (value === langAutoOf(state.current)) {
+    delete state.langOverride[state.current];
+    toast('已恢复自动识别');
+  } else {
+    state.langOverride[state.current] = value;
+    toast(`语法高亮：${(LANG_BY_ID[value] || {}).label || value}`);
+  }
+  saveJSON(LS.lang, state.langOverride);
+  if (cm) cm.setOption('mode', modeOf(state.current));
+  renderFiles();
+  updateStatus();
+  refreshIcons();
+}
+
 /* ---------------- 初始化 ---------------- */
 
 function init() {
@@ -1284,8 +1857,10 @@ function init() {
   );
   state.projectName = loadJSON(LS.project, '我的项目') || '我的项目';
   state.theme = loadJSON(LS.theme, 'dark') === 'light' ? 'light' : 'dark';
+  state.langOverride = loadJSON(LS.lang, {}) || {};
 
   el.projectNameBtn.textContent = state.projectName;
+  buildLangOptions();
   applyTheme(state.theme);
   initEditor();
   openFile(state.current);
@@ -1309,6 +1884,7 @@ el.renameFileBtn.addEventListener('click', () => renameFile());
 el.downloadFileBtn.addEventListener('click', () => downloadFile());
 el.deleteFileBtn.addEventListener('click', () => deleteFile());
 el.fileFilter.addEventListener('input', renderFiles);
+el.langSelect.addEventListener('change', () => changeLanguage(el.langSelect.value));
 
 el.fileList.addEventListener('click', (event) => {
   const li = event.target.closest('li[data-name]');
@@ -1338,29 +1914,133 @@ el.tabbar.addEventListener('click', (event) => {
   openFile(name);
 });
 
-el.uploadInput.addEventListener('change', async () => {
+el.uploadInput.addEventListener('change', () => {
   const files = [...el.uploadInput.files];
   el.uploadInput.value = '';
-  let first = null;
-  for (const file of files) {
-    if (file.size > 2 * 1024 * 1024) {
-      toast(`${file.name} 超过 2MB，已跳过`);
-      continue;
-    }
-    state.files[file.name] = await file.text();
-    if (!first) first = file.name;
-  }
-  if (!first) return;
-  persistFiles();
-  openFile(first);
-  renderFiles();
-  toast(`已导入 ${files.length} 个文件`);
+  importFiles(files);
 });
 
 // 预览
 el.previewBtn.addEventListener('click', () => togglePreview());
 $('closePreviewBtn').addEventListener('click', () => togglePreview(false));
 $('refreshPreviewBtn').addEventListener('click', renderPreview);
+
+// 终端
+el.terminalBtn.addEventListener('click', () => {
+  if (el.terminalWrap.hidden) openTerminal();
+  else closeTerminal();
+});
+$('closeTerminalBtn').addEventListener('click', closeTerminal);
+$('sshClearBtn').addEventListener('click', () => ssh.term && ssh.term.clear());
+$('sshConnectBtn').addEventListener('click', () => {
+  if (ssh.connected || ssh.ws) disconnectSsh();
+  else openSshDialog();
+});
+el.sshAuth.addEventListener('change', toggleSshAuthFields);
+
+el.sshForm.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
+    event.preventDefault();
+    el.sshForm.requestSubmit($('sshConnectSubmit'));
+  }
+});
+
+el.sshDialog.addEventListener('close', () => {
+  if (el.sshDialog.returnValue !== 'connect') return;
+  const auth = el.sshAuth.value;
+  const profile = {
+    host: el.sshHost.value.trim(),
+    port: Number(el.sshPort.value) || 22,
+    username: el.sshUser.value.trim(),
+    auth,
+    token: el.sshToken.value,
+  };
+  if (!profile.host || !profile.username) {
+    toast('请填写主机和用户名');
+    return;
+  }
+  if (auth === 'key') {
+    profile.privateKey = el.sshKey.value.trim();
+    profile.passphrase = el.sshPassphrase.value;
+    if (!profile.privateKey) {
+      toast('请粘贴私钥内容');
+      return;
+    }
+  } else {
+    profile.password = el.sshPassword.value;
+    if (!profile.password) {
+      toast('请填写密码');
+      return;
+    }
+  }
+  connectSsh(profile);
+});
+
+// 命令面板
+$('paletteBtn').addEventListener('click', openPalette);
+el.paletteInput.addEventListener('input', () => {
+  paletteIndex = 0;
+  renderPalette(el.paletteInput.value);
+});
+el.paletteInput.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    paletteIndex = Math.min(paletteIndex + 1, paletteItems.length - 1);
+    renderPalette(el.paletteInput.value);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    paletteIndex = Math.max(paletteIndex - 1, 0);
+    renderPalette(el.paletteInput.value);
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    runPalette(paletteIndex);
+  }
+});
+el.paletteList.addEventListener('mousemove', (event) => {
+  const li = event.target.closest('.palette-item');
+  if (!li) return;
+  const index = Number(li.dataset.index);
+  if (index !== paletteIndex) {
+    paletteIndex = index;
+    [...el.paletteList.children].forEach((node, i) => node.classList.toggle('active', i === index));
+  }
+});
+el.paletteList.addEventListener('click', (event) => {
+  const li = event.target.closest('.palette-item');
+  if (li) runPalette(Number(li.dataset.index));
+});
+
+// 拖拽导入
+let dragDepth = 0;
+document.addEventListener('dragenter', (event) => {
+  if (!event.dataTransfer || ![...event.dataTransfer.types].includes('Files')) return;
+  dragDepth += 1;
+  document.body.classList.add('dragging');
+});
+document.addEventListener('dragover', (event) => {
+  if (event.dataTransfer && [...event.dataTransfer.types].includes('Files')) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+});
+document.addEventListener('dragleave', () => {
+  dragDepth = Math.max(dragDepth - 1, 0);
+  if (!dragDepth) document.body.classList.remove('dragging');
+});
+document.addEventListener('drop', async (event) => {
+  if (!event.dataTransfer) return;
+  event.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
+  const items = [...(event.dataTransfer.items || [])]
+    .map((item) => (item.webkitGetAsEntry ? item.webkitGetAsEntry() : null))
+    .filter(Boolean);
+  if (items.length) {
+    await importEntries(items);
+  } else {
+    await importFiles(event.dataTransfer.files);
+  }
+});
 
 // 主题与弹窗
 $('themeBtn').addEventListener('click', () => {
@@ -1386,6 +2066,7 @@ el.settingsDialog.addEventListener('close', () => {
     apiKey: el.setApiKey.value.trim(),
     model: el.setModel.value.trim(),
     system: el.setSystem.value,
+    sshGateway: el.setSshGateway.value.trim(),
   };
   saveJSON(LS.settings, state.settings);
   updateModelChip();
@@ -1419,7 +2100,19 @@ el.composer.addEventListener('keydown', (event) => {
 el.composer.addEventListener('input', resizeComposer);
 
 document.addEventListener('keydown', (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+  const mod = event.metaKey || event.ctrlKey;
+  if (mod && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    openPalette();
+    return;
+  }
+  if (mod && event.key === '`') {
+    event.preventDefault();
+    if (el.terminalWrap.hidden) openTerminal();
+    else closeTerminal();
+    return;
+  }
+  if (mod && event.key.toLowerCase() === 's') {
     event.preventDefault();
     persistFiles();
     toast('已保存');
@@ -1452,7 +2145,7 @@ el.chatLog.addEventListener('click', async (event) => {
     const code = block?.querySelector('code')?.textContent ?? '';
     const lang = block?.querySelector('.code-head span')?.textContent ?? 'code';
     if (codeBtn.dataset.codeAction === 'copy') await copyText(code);
-    if (codeBtn.dataset.codeAction === 'apply') applyCode(code, lang);
+    if (codeBtn.dataset.codeAction === 'apply') applyCode(code, lang, block?.dataset.file);
     return;
   }
 
@@ -1460,6 +2153,10 @@ el.chatLog.addEventListener('click', async (event) => {
   if (!msgBtn) return;
   const wrap = msgBtn.closest('.message');
   const index = Number(wrap?.dataset.index);
+  if (msgBtn.dataset.msgAction === 'apply-all') {
+    applyAllInMessage(wrap);
+    return;
+  }
   const message = state.messages[index];
   if (!message) return;
   if (msgBtn.dataset.msgAction === 'copy') {

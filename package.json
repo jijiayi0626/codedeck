@@ -13,5 +13,9 @@
   },
   "devDependencies": {
     "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "ssh2": "^1.17.0",
+    "ws": "^8.23.2"
   }
 }

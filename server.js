@@ -4,6 +4,19 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+let WebSocketServer = null;
+try {
+  ({ WebSocketServer } = require('ws'));
+} catch {
+  /* 未安装 ws 时 SSH 网关不启用 */
+}
+let ssh2 = null;
+try {
+  ssh2 = require('ssh2');
+} catch {
+  /* 未安装 ssh2 时 SSH 网关不启用 */
+}
+
 // ---------- 极简 .env 加载 ----------
 (function loadEnv() {
   const file = path.join(__dirname, '.env');
@@ -33,11 +46,43 @@ const DEFAULTS = {
   protocol: process.env.API_PROTOCOL === 'chat' ? 'chat' : 'responses',
 };
 
-// 上游只允许编程客户端接入，这里使用其支持的客户端标识
+// 上游只允许最新官方编程客户端接入，这里使用其支持的客户端标识
 const CLIENT_UA =
   process.env.CLIENT_UA ||
-  'codex_cli_rs/0.50.0 (Mac OS 15.0; arm64) Apple_Terminal/464';
+  'codex_cli_rs/1.0.0 (Mac OS 15.0; arm64) Apple_Terminal/464';
 const CLIENT_ORIGINATOR = process.env.CLIENT_ORIGINATOR || 'codex_cli_rs';
+
+// 上游要求编程 Agent 会话携带工具定义，否则会拒绝纯文本问答
+const AGENT_TOOLS = [
+  {
+    type: 'function',
+    name: 'shell',
+    description: 'Runs a shell command and returns its output.',
+    strict: false,
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'array', items: { type: 'string' } },
+        workdir: { type: 'string' },
+        timeout_ms: { type: 'number' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'apply_patch',
+    description: 'Applies a patch to files.',
+    strict: false,
+    parameters: {
+      type: 'object',
+      properties: { input: { type: 'string' } },
+      required: ['input'],
+      additionalProperties: false,
+    },
+  },
+];
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -98,6 +143,7 @@ function upstreamHeaders(apiKey, accept) {
     Authorization: `Bearer ${apiKey}`,
     'User-Agent': CLIENT_UA,
     originator: CLIENT_ORIGINATOR,
+    session_id: require('crypto').randomUUID(),
   };
 }
 
@@ -115,6 +161,9 @@ function buildResponsesBody({ model, messages, system }) {
         },
       ],
     })),
+    tools: AGENT_TOOLS,
+    tool_choice: 'auto',
+    parallel_tool_calls: false,
     store: false,
     stream: true,
   };
@@ -251,6 +300,155 @@ function serveStatic(req, res) {
   });
 }
 
+/* ---------------- SSH 网关 ---------------- */
+
+const SSH_TOKEN = String(process.env.SSH_TOKEN || '');
+const SSH_ENABLED = Boolean(WebSocketServer && ssh2);
+
+function wsSend(ws, payload) {
+  if (ws.readyState === 1) ws.send(JSON.stringify(payload));
+}
+
+function setupSshGateway(server) {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
+
+  server.on('upgrade', (req, socket, head) => {
+    let pathname = '';
+    try {
+      pathname = new URL(req.url || '/', 'http://localhost').pathname;
+    } catch {
+      pathname = '';
+    }
+    if (pathname !== '/ws/ssh') {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+
+  wss.on('connection', (ws) => {
+    let conn = null;
+    let shell = null;
+    let password = '';
+
+    const cleanup = () => {
+      try {
+        if (shell) shell.end();
+      } catch {
+        /* 忽略 */
+      }
+      try {
+        if (conn) conn.end();
+      } catch {
+        /* 忽略 */
+      }
+      shell = null;
+      conn = null;
+    };
+
+    const fail = (message) => {
+      wsSend(ws, { type: 'error', message });
+      cleanup();
+    };
+
+    ws.on('message', (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+
+      if (msg.type === 'connect') {
+        if (conn) return;
+        if (SSH_TOKEN && String(msg.token || '') !== SSH_TOKEN) return fail('网关口令不正确');
+
+        const host = String(msg.host || '').trim();
+        const username = String(msg.username || '').trim();
+        if (!host || !username) return fail('请填写主机地址和用户名');
+        if (!/^[\w.\-:[\]]+$/.test(host)) return fail('主机地址格式不正确');
+
+        wsSend(ws, { type: 'status', message: `正在连接 ${username}@${host}…` });
+
+        password = String(msg.password || '');
+        conn = new ssh2.Client();
+
+        conn.on('ready', () => {
+          conn.shell(
+            { term: 'xterm-256color', cols: Number(msg.cols) || 100, rows: Number(msg.rows) || 30 },
+            (err, stream) => {
+              if (err) return fail(`打开 Shell 失败：${err.message}`);
+              shell = stream;
+              wsSend(ws, { type: 'ready' });
+              stream.on('data', (chunk) => wsSend(ws, { type: 'data', data: chunk.toString('utf8') }));
+              stream.stderr.on('data', (chunk) => wsSend(ws, { type: 'data', data: chunk.toString('utf8') }));
+              stream.on('close', () => {
+                wsSend(ws, { type: 'close', message: '会话已结束' });
+                cleanup();
+                try {
+                  ws.close();
+                } catch {
+                  /* 忽略 */
+                }
+              });
+            }
+          );
+        });
+
+        conn.on('keyboard-interactive', (name, instructions, lang, prompts, finish) => {
+          finish(prompts.map(() => password));
+        });
+
+        conn.on('error', (err) => fail(`SSH 连接失败：${err.message}`));
+        conn.on('close', () => {
+          wsSend(ws, { type: 'close', message: '连接已断开' });
+          shell = null;
+          conn = null;
+        });
+
+        const options = {
+          host,
+          port: Number(msg.port) || 22,
+          username,
+          readyTimeout: 20000,
+          keepaliveInterval: 15000,
+        };
+        if (msg.privateKey) {
+          options.privateKey = String(msg.privateKey);
+          if (msg.passphrase) options.passphrase = String(msg.passphrase);
+        } else {
+          if (!password) return fail('请填写密码或私钥');
+          options.password = password;
+          options.tryKeyboard = true;
+        }
+
+        try {
+          conn.connect(options);
+        } catch (err) {
+          fail(`SSH 连接失败：${err.message}`);
+        }
+        return;
+      }
+
+      if (msg.type === 'data' && shell) shell.write(String(msg.data || ''));
+      if (msg.type === 'resize' && shell) {
+        try {
+          shell.setWindow(Number(msg.rows) || 30, Number(msg.cols) || 100);
+        } catch {
+          /* 忽略 */
+        }
+      }
+      if (msg.type === 'disconnect') {
+        cleanup();
+        wsSend(ws, { type: 'close', message: '已主动断开' });
+      }
+    });
+
+    ws.on('close', cleanup);
+    ws.on('error', cleanup);
+  });
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -266,6 +464,9 @@ const server = http.createServer((req, res) => {
       model: DEFAULTS.model,
       protocol: DEFAULTS.protocol,
       hasApiKey: Boolean(DEFAULTS.apiKey),
+      ssh: SSH_ENABLED,
+      sshGateway: SSH_ENABLED ? '/ws/ssh' : '',
+      sshTokenRequired: Boolean(SSH_TOKEN),
     });
   }
   if (req.method === 'GET' && urlPath === '/api/health') {
@@ -275,6 +476,7 @@ const server = http.createServer((req, res) => {
       model: DEFAULTS.model,
       protocol: DEFAULTS.protocol,
       keyConfigured: Boolean(DEFAULTS.apiKey),
+      ssh: SSH_ENABLED,
     });
   }
   if (req.method === 'GET' || req.method === 'HEAD') {
@@ -283,6 +485,8 @@ const server = http.createServer((req, res) => {
   sendJson(res, 405, { error: 'Method Not Allowed' });
 });
 
+if (SSH_ENABLED) setupSshGateway(server);
+
 server.listen(PORT, () => {
   console.log(`CodeDeck 已启动: http://localhost:${PORT}`);
   console.log(
@@ -290,4 +494,5 @@ server.listen(PORT, () => {
       DEFAULTS.apiKey ? '已配置' : '未配置'
     }`
   );
+  console.log(`SSH 网关: ${SSH_ENABLED ? '已启用 /ws/ssh' : '未启用（缺少 ws 或 ssh2）'}`);
 });

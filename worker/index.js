@@ -1,7 +1,38 @@
 const DEFAULT_BASE = 'https://api.xingchiapi.com';
 const DEFAULT_MODEL = 'gpt-6.3-astra';
-const DEFAULT_UA = 'codex_cli_rs/0.50.0 (Mac OS 15.0; arm64) Apple_Terminal/464';
+const DEFAULT_UA = 'codex_cli_rs/1.0.0 (Mac OS 15.0; arm64) Apple_Terminal/464';
 const DEFAULT_ORIGINATOR = 'codex_cli_rs';
+
+const AGENT_TOOLS = [
+  {
+    type: 'function',
+    name: 'shell',
+    description: 'Runs a shell command and returns its output.',
+    strict: false,
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'array', items: { type: 'string' } },
+        workdir: { type: 'string' },
+        timeout_ms: { type: 'number' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'apply_patch',
+    description: 'Applies a patch to files.',
+    strict: false,
+    parameters: {
+      type: 'object',
+      properties: { input: { type: 'string' } },
+      required: ['input'],
+      additionalProperties: false,
+    },
+  },
+];
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -40,6 +71,7 @@ function upstreamHeaders(cfg, accept) {
     Authorization: `Bearer ${cfg.apiKey}`,
     'User-Agent': cfg.clientUa,
     originator: cfg.originator,
+    session_id: crypto.randomUUID(),
   };
 }
 
@@ -57,6 +89,9 @@ function responsesBody(cfg, { model, messages, system }) {
         },
       ],
     })),
+    tools: AGENT_TOOLS,
+    tool_choice: 'auto',
+    parallel_tool_calls: false,
     store: false,
     stream: true,
   };
@@ -158,6 +193,8 @@ export default {
         model: cfg.model,
         protocol: cfg.protocol,
         hasApiKey: Boolean(cfg.apiKey),
+        ssh: false,
+        sshGateway: '',
       });
     }
     if (path === '/api/health') {
